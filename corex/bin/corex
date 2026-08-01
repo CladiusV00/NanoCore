@@ -1,0 +1,64 @@
+#!/usr/bin/env php
+<?php
+/**
+ * corex - NanoCore CLI
+ * Entry point ejecutable.
+ *
+ * Uso:
+ *   php corex/bin/corex list
+ *   php corex/bin/corex help <comando>
+ *   php corex/bin/corex make:controller NombreController
+ */
+
+// 1) Localizar el autoload del proyecto (un nivel arriba de corex/bin)
+$corexDir  = __DIR__;
+$projectRoot = dirname(dirname($corexDir));
+$autoload = $projectRoot . '/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "[corex] No se encontró autoload.php en {$projectRoot}\n");
+    exit(1);
+}
+require $autoload;
+
+// 2) Cargar configuración de la consola
+$consoleConfig = dirname($corexDir) . '/config/console.php';
+if (!is_file($consoleConfig)) {
+    fwrite(STDERR, "[corex] Falta config/console.php (buscado en {$consoleConfig})\n");
+    exit(1);
+}
+$config = require $consoleConfig;
+
+// 3) Cargar el Kernel y despachar
+$kernelClass = $config['kernel'] ?? 'App\\Console\\Kernel';
+
+if (!class_exists($kernelClass)) {
+    // Fallback: intentar cargar src/Kernel.php del propio corex
+    $localKernel = $corexDir . '/src/Kernel.php';
+    if (is_file($localKernel)) {
+        require_once $localKernel;
+    }
+}
+
+if (!class_exists($kernelClass)) {
+    fwrite(STDERR, "[corex] No se encontró la clase Kernel ({$kernelClass})\n");
+    exit(1);
+}
+
+/** @var object $kernel */
+$kernel = new $kernelClass($config, $corexDir);
+
+// 4) Parsear argv (ignorando el primer argumento que es el nombre del script)
+$argvInput = array_slice($argv, 1);
+
+try {
+    $exitCode = $kernel->handle($argvInput);
+} catch (Throwable $e) {
+    fwrite(STDERR, "[corex error] " . $e->getMessage() . "\n");
+    if (getenv('COREX_DEBUG')) {
+        fwrite(STDERR, $e->getTraceAsString() . "\n");
+    }
+    exit(1);
+}
+
+exit($exitCode);
