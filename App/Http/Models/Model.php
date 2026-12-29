@@ -28,7 +28,7 @@ class Model
      * Nombre del campo id
      * Debe ser definido en cada modelo hijo (ej: protected $table = 'users').
      */
-    protected $id;
+    protected $id = 'id';
 
     /**
      * Conexión mysqli inyectada por el contenedor de dependencias.

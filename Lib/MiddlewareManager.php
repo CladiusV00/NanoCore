@@ -4,8 +4,7 @@ namespace Lib;
 
 use Exception;
 use App\Http\Interfaces\IMiddleware;
-use App\Http\Middlewares\AuthMiddleware;
-use App\Http\Middlewares\AdminMiddleware;
+use App\Core\Container;
 
 /**
  * MiddlewareManager - Gestor centralizado de middlewares.
@@ -19,7 +18,7 @@ class MiddlewareManager {
     
     /**
      * Array que mapea alias de middleware a su clase.
-     * Ejemplo: ['auth' => AuthMiddleware::class, 'admin' => AdminMiddleware::class]
+     * Ejemplo: ['alias' => MiddlewareClass::class]
      */
     public array $registeredMiddlewares = [];
 
@@ -30,30 +29,30 @@ class MiddlewareManager {
      */
     public array $middlewarePipeline = [];
 
+    /** @var array<int,string> Middlewares ejecutados antes de cada ruta. */
+    public array $globalMiddlewares = [];
+
+    /** @var Container|null Contenedor de inyección de dependencias para resolver servicios. */
+    private ?Container $container = null;
+
 
     /**
-     * Constructor: inicializa el gestor registrando todos los middlewares disponibles.
+     * Constructor: prepara el gestor para recibir los middlewares de la aplicación.
+     * 
+     * @param Container|null $container Contenedor de DI para resolver servicios con dependencias.
      */
-    public function __construct() {
-        $this->registerMiddlewares();
+    public function __construct(?Container $container = null) {
+        $this->container = $container;
     }
 
+    public function register(string $alias, string $className): void
+    {
+        $this->registeredMiddlewares[$alias] = $className;
+    }
 
-    /**
-     * Registra todos los middlewares disponibles en la aplicación.
-     * 
-     * Crea un mapeo entre alias (nombres cortos) y clases de middleware.
-     * Esto permite referir a los middlewares por alias en las rutas
-     * (ej: 'auth', 'admin') en lugar de usar nombres de clase completos.
-     */
-    private function registerMiddlewares(): void {
-
-        $this->registeredMiddlewares = [
-            'auth' => AuthMiddleware::class,
-            'admin' => AdminMiddleware::class,
-            'csrf' => CsrfMiddleware::class,
-            // Agregar más middlewares aquí siguiendo el patrón: 'alias' => Clase::class
-        ];
+    public function addGlobal(string $middleware): void
+    {
+        $this->globalMiddlewares[] = $middleware;
     }
 
 
@@ -78,25 +77,28 @@ class MiddlewareManager {
         
         $instances = [];
         
-        // Verifica que la URI tenga middlewares asignados.
-        if (!array_key_exists($uri, $this->middlewarePipeline)) {
+        // Resuelve los middlewares asignados a esta URI. Soporta rutas con
+        // parámetros dinámicos: si la URI pedida es 'users/5/edit' y el
+        // pipeline tiene 'users/:id/edit', también aplica sus middlewares.
+        $assigned = $this->resolveMiddlewaresForUri((string) $uri);
+
+        if ($assigned === null) {
             throw new Exception("Clase no encontrada o no registrada: $uri");
-        } else {
+        }
 
-            // Itera sobre cada middleware asignado a esta URI.
-            foreach ($this->middlewarePipeline[$uri] as $middleware) {
+        // Itera sobre cada middleware asignado a esta URI.
+        foreach ($assigned as $middleware) {
 
-                // Verifica que el middleware esté registrado en $registeredMiddlewares.
-                if (!in_array($middleware, $this->middlewarePipeline[$uri])) {
-                    throw new Exception("Middleware no registrado: $middleware");
-                }
-                
-                // Obtiene el nombre de la clase desde el registro.
-                $className = $this->registeredMiddlewares[$middleware];
-                
-                // Instancia el middleware y lo agrega a la lista.
-                $instances[] = new $className();
+            // Verifica que el middleware esté registrado en $registeredMiddlewares.
+            if (!isset($this->registeredMiddlewares[$middleware])) {
+                throw new Exception("Middleware no registrado: $middleware");
             }
+            
+            // Obtiene el nombre de la clase desde el registro.
+            $className = $this->registeredMiddlewares[$middleware];
+            
+            // Instancia el middleware y lo agrega a la lista.
+            $instances[] = $this->make($className);
         }
 
         // Si no hay instancias, retorna null (sin middlewares para esta URI).
@@ -111,6 +113,49 @@ class MiddlewareManager {
         
         // Retorna el primer middleware (cabeza de la cadena).
         return $instances[0];
+    }
+
+    /**
+     * Resuelve los middlewares asignados a una URI concreta.
+     *
+     * Primero intenta coincidencia exacta; si no existe, recorre los
+     * patrones registrados convirtiendo los parámetros dinámicos
+     * (ej: 'users/:id/edit') en regex, igual que hace Route al despachar.
+     * Así 'users/5/edit' hereda los middlewares de 'users/:id/edit'.
+     *
+     * @return array<int,string>|null Aliases de middleware, o null si no hay.
+     */
+    private function resolveMiddlewaresForUri(string $uri): ?array
+    {
+        if (array_key_exists($uri, $this->middlewarePipeline)) {
+            return $this->middlewarePipeline[$uri];
+        }
+
+        foreach ($this->middlewarePipeline as $pattern => $middlewares) {
+            if (!str_contains((string) $pattern, ':')) {
+                continue;
+            }
+
+            $regex = preg_replace('#:[a-zA-Z]+#', '([a-zA-Z0-9_-]+)', (string) $pattern);
+            if (preg_match('#^' . $regex . '$#', $uri)) {
+                return $middlewares;
+            }
+        }
+
+        return null;
+    }
+
+    private function make(string $className): IMiddleware
+    {
+        $middleware = $this->container === null
+            ? new $className()
+            : $this->container->getRegister($className);
+
+        if (!$middleware instanceof IMiddleware) {
+            throw new Exception("El middleware {$className} debe implementar " . IMiddleware::class);
+        }
+
+        return $middleware;
     }
 
 
@@ -140,5 +185,24 @@ class MiddlewareManager {
         // Ejecuta el primer middleware de la cadena.
         // Internamente, ese middleware llamará a los siguientes en orden.
         return $chainStart->process($request);
+    }
+
+    public function handleGlobal(array $request): mixed
+    {
+        if ($this->globalMiddlewares === []) {
+            return null;
+        }
+
+        $previous = $this->middlewarePipeline[$request['uri'] ?? ''] ?? null;
+        $this->middlewarePipeline[$request['uri'] ?? ''] = $this->globalMiddlewares;
+        try {
+            return $this->handle((string) ($request['uri'] ?? ''), $request);
+        } finally {
+            if ($previous === null) {
+                unset($this->middlewarePipeline[$request['uri'] ?? '']);
+            } else {
+                $this->middlewarePipeline[$request['uri'] ?? ''] = $previous;
+            }
+        }
     }
 }

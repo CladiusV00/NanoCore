@@ -1,1 +1,11 @@
 .htaccess
+.env
+.env.*
+!.env.example
+
+/Storage/Cache/Views/*
+!/Storage/Cache/Views/.gitkeep
+/Storage/Logs/*
+!/Storage/Logs/.gitkeep
+/Storage/Uploads/*
+!/Storage/Uploads/.gitkeep

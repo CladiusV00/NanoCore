@@ -86,3 +86,4 @@ if (!function_exists('resources_path')) {
         return $sub === '' ? rtrim($base, '/') : $base . ltrim($sub, '/');
     }
 }
+

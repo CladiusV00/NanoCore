@@ -67,6 +67,14 @@ class TagC
         $cacheFile = self::$cachePath . '/' . self::cacheFileName($view);
         $source = file_get_contents($viewFile);
 
+        // Obtener el directorio de la vista para reemplazar __DIR__ con la ruta absoluta
+        $viewDir = dirname($viewFile);
+
+        // Pre-procesar el source: reemplazar __DIR__ con la ruta absoluta del directorio de la vista
+        // Esto asegura que los includes relativos funcionen correctamente cuando el archivo compilado
+        // se ejecute desde el directorio de caché
+        $source = str_replace('__DIR__', var_export($viewDir, true), $source);
+
         // Recompilar si la vista original cambió o no existe en caché
         if ($cacheEnabled && (!file_exists($cacheFile) || filemtime($viewFile) > filemtime($cacheFile))) {
             $tokens  = self::$parser->parse($source);
@@ -86,9 +94,39 @@ class TagC
 
         extract($data);
 
-        if ($layoutName) {
-            $_tagc_sections = [];
+        // Si la caché está deshabilitada, compilar al vuelo e incluir el código directamente
+        if (!$cacheEnabled) {
+            $tokens  = self::$parser->parse($source);
+            $phpCode = self::$compiler->compile($tokens);
+            
+            if (!isset($_tagc_sections)) {
+                $_tagc_sections = [];
+            }
+            if (!isset($_tagc_section_stack)) {
+                $_tagc_section_stack = [];
+            }
+            
+            if ($layoutName) {
+                ob_start();
+                eval('?>' . $phpCode);
+                ob_end_clean();
+                return self::renderLayout($layoutName, $data, $_tagc_sections);
+            }
+            
+            ob_start();
+            eval('?>' . $phpCode);
+            return ob_get_clean();
+        }
 
+        // Caché habilitada: incluir el archivo de caché
+        if (!isset($_tagc_sections)) {
+            $_tagc_sections = [];
+        }
+        if (!isset($_tagc_section_stack)) {
+            $_tagc_section_stack = [];
+        }
+
+        if ($layoutName) {
             ob_start();
             include $cacheFile;
             ob_end_clean();
@@ -216,5 +254,34 @@ class TagC
     protected static function cacheFileName(string $view): string
     {
         return md5($view) . '.php';
+    }
+
+    /**
+     * Renderiza un componente anónimo por nombre.
+     * 
+     * Este es un método mínimo viable para el sistema de componentes.
+     * Busca el componente en Resources/Components/{name}/{name}.tag.php
+     * y lo renderiza con las props y slots proporcionados.
+     * 
+     * @param string $name Nombre del componente (ej: 'hello-world')
+     * @param array<string, mixed> $props Props a pasar al componente
+     * @param array<string, string> $slots Slots a pasar al componente (nombre => contenido)
+     * @return string HTML renderizado del componente
+     */
+    public static function renderComponent(string $name, array $props = [], array $slots = []): string
+    {
+        // Construir la ruta al componente: Resources/Components/{name}/{name}.tag.php
+        $componentPath = __DIR__ . '/../../Resources/Components/' . $name . '/' . $name . '.tag.php';
+        
+        if (!file_exists($componentPath)) {
+            return "<!-- Component {$name} not found at: {$componentPath} -->";
+        }
+        
+        try {
+            $component = new \Lib\TagC\Component\AnonymousComponent($componentPath);
+            return $component->render($props, $slots);
+        } catch (\Throwable $e) {
+            return "<!-- Error rendering component {$name}: " . htmlspecialchars($e->getMessage()) . " -->";
+        }
     }
 }

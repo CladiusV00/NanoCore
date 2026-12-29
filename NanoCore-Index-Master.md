@@ -1,56 +1,27 @@
-# NanoCore Index Master
+# NanoCore Index
 
-**Versión**: 1.0 Prototipo
-**Estado**: Documentación alineada con el estado actual del sistema
+## Por dónde empezar
 
----
+1. [README.md](README.md): alcance, estructura y requisitos.
+2. [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md): configuración y primera ruta.
+3. [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md): arquitectura del framework.
 
-## Estructura de la documentación
+## Guías por tema
 
-```text
-NanoCore/
-├── README.md
-├── NanoCore-Quick-Start.md
-├── NanoCore-Advanced-Guide.md
-└── NanoCore-Index-Master.md
-```
+| Tema | Documento |
+|---|---|
+| Plantillas y componentes | [TAGC_COMPONENTS_GUIDE.md](TAGC_COMPONENTS_GUIDE.md) |
+| Migraciones | [MIGRATIONS_GUIDE.md](MIGRATIONS_GUIDE.md) |
+| Seeders | [SEEDERS_GUIDE.md](SEEDERS_GUIDE.md) |
+| Almacenamiento | [STORAGE_GUIDE.md](STORAGE_GUIDE.md) |
 
-## ¿Por dónde empezar?
+## Código principal
 
-### Si eres nuevo en el proyecto
-1. Lee [README.md](README.md) para entender el alcance real del framework.
-2. Sigue [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md) para levantar la app.
-3. Profundiza con [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md) para ver router, controladores, modelos, TagC y CLI.
-
-### Si ya conoces el código
-- Revisa [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md) para ver el flujo completo de una petición.
-- Usa [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md) como referencia rápida.
-- Mantén [README.md](README.md) como resumen general del proyecto.
-
-## Guía rápida por tema
-
-| Tema | Documento | Qué encontrarás |
-|---|---|---|
-| Resumen general | [README.md](README.md) | Propósito del proyecto, estructura y características principales |
-| Inicio rápido | [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md) | Instalación, ejecución y primeros pasos |
-| Arquitectura y extensiones | [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md) | Router, controladores, middlewares, modelos, migraciones, corex y TagC |
-
-## Puntos clave del repositorio
-
-- Punto de entrada web: [Public/index.php](Public/index.php)
+- Entrada web: [Public/index.php](Public/index.php)
 - Router: [Lib/Route.php](Lib/Route.php)
-- Middlewares: [Lib/MiddlewareManager.php](Lib/MiddlewareManager.php)
+- Middleware: [Lib/MiddlewareManager.php](Lib/MiddlewareManager.php)
 - Contenedor: [App/Core/Container.php](App/Core/Container.php)
-- Modelos: [App/Http/Models/Model.php](App/Http/Models/Model.php)
-- Vistas y TagC: [Resources/Views](Resources/Views)
 - CLI: [corex/bin/corex](corex/bin/corex)
-- Migraciones: [Lib/Database](Lib/Database)
+- Persistencia: [Lib/Database](Lib/Database)
 
-## Recomendaciones de lectura
-
-- Crear una ruta nueva en [Routes/web.php](Routes/web.php)
-- Renderizar una vista desde un controlador en [App/Http/Controllers](App/Http/Controllers)
-- Ejecutar migraciones desde [corex/bin/corex](corex/bin/corex)
-- Probar un ejemplo con TagC en [Resources/Views](Resources/Views)
-
-Esta documentación está pensada para reflejar el estado real del proyecto y no una versión idealizada.
+El repositorio está preparado como framework limpio: las rutas, controladores concretos, modelos de dominio, vistas y migraciones se agregan desde cada aplicación.

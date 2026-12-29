@@ -129,10 +129,37 @@ final class Blueprint
         return $this->addColumn($col);
     }
 
+    /**
+     * Crea una columna UNSIGNED BIGINT (equivalente a foreignId en Laravel).
+     * Útil para claves foráneas.
+     */
+    public function foreignId(string $column): Column
+    {
+        return $this->unsignedBigInteger($column);
+    }
+
+    /**
+     * Alias para foreignId().
+     */
+    public function unsignedBigInteger(string $column): Column
+    {
+        $col = Column::make($column, 'bigInteger');
+        $col->unsigned(true);
+        return $this->addColumn($col);
+    }
+
+    public function unsignedInteger(string $column): Column
+    {
+        $col = Column::make($column, 'integer');
+        $col->unsigned(true);
+        return $this->addColumn($col);
+    }
+
     public function decimal(string $column, int $precision = 8, int $scale = 2): Column
     {
         $col = Column::make($column, 'decimal');
-        $col->length = $precision;
+        $col->precision($precision);
+        $col->scale($scale);
         return $this->addColumn($col);
     }
 
@@ -194,14 +221,14 @@ final class Blueprint
     public function enum(string $column, array $values): Column
     {
         $col = Column::make($column, 'enum');
-        $col->enumValues = array_values($values);
+        $col->enumValues(array_values($values));
         return $this->addColumn($col);
     }
 
     public function set(string $column, array $values): Column
     {
         $col = Column::make($column, 'set');
-        $col->enumValues = array_values($values);
+        $col->enumValues(array_values($values));
         return $this->addColumn($col);
     }
 
@@ -238,6 +265,18 @@ final class Blueprint
     {
         $this->useSoftDeletes = true;
         $this->timestamp('deleted_at')->nullable();
+    }
+
+    /**
+     * Crea una columna TIMESTAMP con DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+     * Útil para columnas de "última actividad" que se actualizan automáticamente.
+     * 
+     * @param string $column Nombre de la columna
+     * @return Column
+     */
+    public function timestampUseCurrentOnUpdate(string $column): Column
+    {
+        return $this->timestamp($column)->useCurrentOnUpdate();
     }
 
     // ─── Índices ─────────────────────────────────────────────────────
@@ -390,6 +429,21 @@ final class Blueprint
 
         foreach ($this->columns as $col) {
             $parts[] = $col->toCreateSql();
+            
+            // Auto-crear FK si la columna tiene metadatos de constrained()
+            $fkData = $col->getForeignKeyData();
+            if ($fkData !== null) {
+                $this->foreigns[] = new ForeignKey([$col->getName()]);
+                $fk = $this->foreigns[count($this->foreigns) - 1];
+                $fk->references($fkData['column']);
+                $fk->on($fkData['table']);
+                if (!empty($fkData['onDelete'])) {
+                    $fk->onDelete($fkData['onDelete']);
+                }
+                if (!empty($fkData['onUpdate'])) {
+                    $fk->onUpdate($fkData['onUpdate']);
+                }
+            }
         }
 
         foreach ($this->indexes as $idx) {

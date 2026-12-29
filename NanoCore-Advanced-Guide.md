@@ -1,172 +1,40 @@
 # NanoCore Advanced Guide
 
-**Versión**: 1.0 Prototipo
-**Enfoque**: explicar la arquitectura real que existe hoy en este repositorio
+Esta guía describe las piezas del framework sin depender de una aplicación de negocio.
 
----
+## Flujo HTTP
 
-## 1. Flujo de una petición HTTP
+1. [Public/index.php](Public/index.php) carga el autoloader, el manejo de excepciones y la configuración.
+2. [Routes/web.php](Routes/web.php) conecta el contenedor y el gestor de middleware con el router.
+3. El router [Lib/Route.php](Lib/Route.php) despacha la ruta registrada por la aplicación.
+4. Los handlers pueden ser closures o métodos de controladores; las respuestas se envían mediante el router.
 
-Cuando accedes a la app, el flujo actual es este:
+## Rutas y middleware
 
-1. [Public/index.php](Public/index.php) carga [autoload.php](autoload.php), [Config/app.php](Config/app.php) y [Routes/web.php](Routes/web.php).
-2. El router [Lib/Route.php](Lib/Route.php) inspecciona la URL y el método HTTP.
-3. Si la ruta tiene middlewares, [Lib/MiddlewareManager.php](Lib/MiddlewareManager.php) los procesa.
-4. El controlador indicado se instancia y ejecuta su método.
-5. El controlador puede devolver una vista con `view()` o un valor que el router pueda responder.
+El router soporta `GET`, `POST`, grupos y parámetros dinámicos. Registra rutas en `Routes/web.php` antes de la llamada a `Route::dispatch()`.
 
-```text
-Navegador → Public/index.php → Routes/web.php → Route::dispatch() → Controller/Closure → Vista o respuesta
-```
+Los aliases de middleware se registran explícitamente en [Lib/MiddlewareManager.php](Lib/MiddlewareManager.php). Cada clase debe implementar `App\Http\Interfaces\IMiddleware`; si se proporciona el contenedor, este resuelve sus dependencias.
 
-## 2. Router y grupos de rutas
+## Contenedor y clases base
 
-El router actual soporta:
+[App/Core/Container.php](App/Core/Container.php) ofrece bindings, singletons y resolución de dependencias por constructor. Las clases base de controlador, solicitud y modelo son puntos de extensión; una aplicación define sus propias clases concretas.
 
-- `Route::get()`
-- `Route::post()`
-- Grupos con middlewares heredados
-- Parámetros dinámicos con `:id`
+## Persistencia y migraciones
 
-Ejemplo real del proyecto:
+[Lib/Database](Lib/Database) contiene la conexión, el runner de migraciones y el schema builder. El repositorio no trae un esquema de negocio: cada aplicación agrega sus migraciones en `database/migrations`.
 
-```php
-Route::group(['middleware' => 'auth'], function () {
-    Route::get('users', [DashboardController::class, 'index']);
-});
-```
+Antes de conectar una base de datos, configura las variables `DB_HOST`, `DB_USER`, `DB_PASS` y `DB_NAME`. Los comandos `migrate:fresh` y rollback pueden eliminar o modificar tablas; úsalos solo en un entorno controlado.
 
-## 3. Controladores y contenedor de dependencias
+## Vistas y TagC
 
-Los controladores heredan de [App/Http/Controllers/Controller.php](App/Http/Controllers/Controller.php). El contenedor [App/Core/Container.php](App/Core/Container.php) y [App/Provider/AppServiceProvider.php](App/Provider/AppServiceProvider.php) permiten resolver servicios y dependencias sin crear instancias manuales.
+Los controladores pueden renderizar vistas desde `Resources/Views` mediante la clase base `App\Http\Controllers\Controller`. TagC compila archivos `.tag.php`, permite directivas y componentes anónimos, y guarda su caché en `Storage/Cache/Views`.
 
-### Ejemplo
+Consulta [TAGC_COMPONENTS_GUIDE.md](TAGC_COMPONENTS_GUIDE.md) para la sintaxis y [STORAGE_GUIDE.md](STORAGE_GUIDE.md) para la gestión de archivos.
 
-```php
-$this->bind(IHome::class, HomeService::class);
-```
+## CLI `corex`
 
-Esto permite inyectar dependencias en controladores o servicios cuando la app las necesita.
+El punto de entrada está en [corex/bin/corex](corex/bin/corex); la configuración de comandos está en [corex/config/console.php](corex/config/console.php). Ejecuta `php corex/bin/corex list` para ver los comandos disponibles.
 
-## 4. Modelos y acceso a base de datos
+## Alcance
 
-El modelo base [App/Http/Models/Model.php](App/Http/Models/Model.php) ofrece métodos como:
-
-- `all()`
-- `find($id)`
-- `where(...)`
-- `create([...])`
-- `update($id, [...])`
-- `delete($id)`
-- `paginate($cant)`
-
-La conexión real se gestiona con [App/Core/MySQLConnection.php](App/Core/MySQLConnection.php) mediante `mysqli`.
-
-### Nota importante
-
-El modelo [App/Http/Models/User.php](App/Http/Models/User.php) usa `usuarios` como tabla por defecto; si tu base usa otro nombre, debes ajustarlo ahí.
-
-## 5. Middlewares
-
-El gestor [Lib/MiddlewareManager.php](Lib/MiddlewareManager.php) registra aliases como `auth`, `admin` y `csrf` y los enlaza a clases concretas en [App/Http/Middlewares](App/Http/Middlewares).
-
-Ejemplo en rutas:
-
-```php
-Route::get('dashboard', [DashboardController::class, 'index'], ['auth', 'admin']);
-```
-
-## 6. Vistas y TagC
-
-Los controladores pueden renderizar vistas desde [Resources/Views](Resources/Views) usando `view()`.
-
-El motor TagC se usa para vistas `.tag.php` y se inicializa desde [App/Http/Controllers/Controller.php](App/Http/Controllers/Controller.php).
-
-### Sintaxis actual de TagC
-
-```php
-@extends('layouts.app')
-
-@section('title')
-Inicio
-@endsection
-
-@section('content')
-<h1>{{ $name }}</h1>
-@if ($items)
-    <ul>
-        @foreach ($items as $item)
-            <li>{{ $item }}</li>
-        @endforeach
-    </ul>
-@endif
-@endsection
-```
-
-### Configuración actual
-
-En [Config/app.php](Config/app.php) se configuran:
-
-- `TAGC_ENABLED`
-- `TAGC_VIEWS_PATH`
-- `TAGC_CACHE_PATH`
-- `TAGC_CACHE_ENABLED`
-- `TAGC_CACHE_LIMIT`
-- `TAGC_CACHE_MAX_SIZE_MB`
-
-## 7. CLI `corex`
-
-El CLI real está en [corex/bin/corex](corex/bin/corex) y está registrado en [corex/config/console.php](corex/config/console.php).
-
-### Comandos operativos
-
-- `make:controller`
-- `make:model`
-- `make:middleware`
-- `make:view`
-- `make:migration`
-- `migrate`
-- `migrate:rollback`
-- `migrate:status`
-- `migrate:fresh`
-- `cache:clear`
-- `cache:list`
-
-### Ejemplo
-
-```bash
-php corex/bin/corex list
-php corex/bin/corex migrate
-```
-
-## 8. Migraciones
-
-El sistema de migraciones está implementado en [Lib/Database](Lib/Database) y soporta:
-
-- crear tablas
-- agregar columnas básicas
-- tipos `uuid` y `ulid`
-- índices y claves foráneas
-- rollback con `down()`
-
-### Ejemplo real
-
-```php
-$this->create('users', function ($table) {
-    $table->id();
-    $table->uuid('public_id')->unique();
-    $table->string('name');
-    $table->timestamps();
-});
-```
-
-## 9. Limitaciones del prototipo
-
-Este repositorio sigue siendo un prototipo educativo. Algunas limitaciones actuales son:
-
-- no usa Composer ni un framework completo
-- el enrutamiento depende del front controller actual
-- la capa de modelos es simple y manual
-- TagC es funcional, pero aún bastante minimalista
-
-La documentación de este proyecto intenta reflejar el estado real del código y no una versión idealizada.
+NanoCore proporciona primitivas reutilizables, no autenticación, autorización ni modelos de dominio predefinidos. Esas decisiones pertenecen a cada aplicación construida con el framework.

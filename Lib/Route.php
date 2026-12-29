@@ -59,6 +59,30 @@ class Route
         self::$middlewares = $middlewares;
     }
 
+    /**
+     * Genera una URL pública respetando la carpeta base de la aplicación.
+     * Puede sobreescribirse con APP_BASE_PATH en el entorno.
+     */
+    public static function url(string $path = ''): string
+    {
+        $basePath = getenv('APP_BASE_PATH');
+        if ($basePath === false || $basePath === '') {
+            $scriptDirectory = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+            $basePath = basename($scriptDirectory) === 'Public'
+                ? dirname($scriptDirectory)
+                : $scriptDirectory;
+        }
+
+        $basePath = $basePath === '/' || $basePath === '.' ? '' : rtrim($basePath, '/');
+        return $basePath . '/' . ltrim($path, '/');
+    }
+
+    public static function redirect(string $path, int $status = 302): void
+    {
+        header('Location: ' . self::url($path), true, $status);
+        exit;
+    }
+
 
     // =========================================================================
     // MÉTODOS DE ENRUTAMIENTO
@@ -207,104 +231,101 @@ class Route
     // =========================================================================
 
     /**
-     * Procesa la solicitud HTTP actual:
-     * 1. Extrae URI y método HTTP.
-     * 2. Busca la ruta registrada que coincida.
-     * 3. Extrae parámetros dinámicos (ej: :id).
-     * 4. Ejecuta middlewares de la ruta.
-     * 5. Llama al handler (Closure o Controller).
-     * 6. Envía la respuesta.
-     */
-    public static function dispatch(): void
-    {
-        // Obtiene la URI del parámetro GET 'url' (ej: ?url=users/123).
-        $uri = isset($_GET['url']) ? trim($_GET['url'], "/") : '';
-        // Obtiene el método HTTP (GET, POST, PUT, DELETE, etc).
-        $method = $_SERVER['REQUEST_METHOD'];
+         * Procesa la solicitud HTTP actual:
+         * 1. Extrae URI y método HTTP.
+         * 2. Busca la ruta registrada que coincida.
+         * 3. Extrae parámetros dinámicos (ej: :id).
+         * 4. Ejecuta middlewares de la ruta.
+         * 5. Llama al handler (Closure o Controller).
+         * 6. Envía la respuesta.
+         */
+        public static function dispatch(): void
+        {
+            // Obtiene la URI del parámetro GET 'url' (ej: ?url=users/123).
+            $uri = isset($_GET['url']) ? trim($_GET['url'], "/") : '';
+            // Obtiene el método HTTP (GET, POST, PUT, DELETE, etc).
+            $method = $_SERVER['REQUEST_METHOD'];
 
-        // Limpia parámetros query string de la URI.
-        if (strpos($uri, "?")) {
-            $uri = substr($uri, 0, strpos($uri, '?'));
-        }
-
-        // Verifica si existen rutas registradas para el método HTTP.
-        if (!isset(self::$routes[$method])) {
-            header("HTTP/1.0 405 Method Not Allowed");
-            echo "Method Not Allowed";
-            return;
-        }
-
-        // Itera sobre las rutas registradas para el método HTTP actual.
-        foreach (self::$routes[$method] as $route => $callback) {
-            
-            // Convierte parámetros dinámicos (:id, :slug) en expresiones regulares.
-            // Ej: 'posts/:id' → 'posts/([a-zA-Z0-9_-]+)'
-            if (strpos($route, ":") !== false) {
-                $routePattern = preg_replace("#:[a-zA-Z]+#", "([a-zA-Z0-9_-]+)", $route);
-            } else {
-                $routePattern = $route;
+            // Limpia parámetros query string de la URI.
+            if (strpos($uri, "?")) {
+                $uri = substr($uri, 0, strpos($uri, '?'));
             }
 
-            // Compara la URI actual con el patrón de ruta usando regex.
-            if (preg_match("#^$routePattern$#", $uri, $matches)) {
-                
-                // Extrae solo los valores capturados (ignora el match completo en $matches[0]).
-                array_shift($matches);
-
-                // Sanitiza los parámetros para prevenir inyección XSS.
-                $params = array_map(function ($param) {
-                    return htmlspecialchars(filter_var($param, FILTER_SANITIZE_SPECIAL_CHARS), ENT_QUOTES, 'UTF-8');
-                }, $matches);
-
-                // Ejecuta los middlewares registrados para esta URI si existen.
-                if (array_key_exists($uri, self::$middlewares->middlewarePipeline)) {
-                    self::$middlewares->handle($uri);
-                }
-
-                // Ejecuta el handler (puede ser Closure o método de Controlador).
-                if (is_callable($callback)) {
-                    // Si es Closure, ejecutarlo directamente pasando los parámetros.
-                    $response = $callback(...$params);
-                } elseif (is_array($callback)) {
-                    
-                    // Si es array [ControllerClass, 'method'], instanciar controlador.
-                    // Usa inyección de dependencias si hay contenedor, sino instancia directamente.
-                    $controller = isset(self::$container) 
-                        ? self::$container->getRegister($callback[0]) 
-                        : new $callback[0];
-                    
-                    $methodName = $callback[1];
-                    $response = $controller->{$methodName}(...$params);
-                } else {
-                    $response = null;
-                }
-
-                // Convierte la respuesta a JSON si es array u objeto.
-                // Si es string, envía como HTML/texto.
-                if (is_array($response) || is_object($response)) {
-                    header("Content-Type: application/json");
-                    echo json_encode($response);
-                } else {
-                    echo $response;
-                }
-
-                // Termina la ejecución: ruta encontrada y procesada.
+            // Verifica si existen rutas registradas para el método HTTP.
+            if (!isset(self::$routes[$method])) {
+                header("HTTP/1.0 405 Method Not Allowed");
+                echo "Method Not Allowed";
                 return;
             }
+
+            // Itera sobre las rutas registradas para el método HTTP actual.
+            foreach (self::$routes[$method] as $route => $callback) {
+            
+                // Convierte parámetros dinámicos (:id, :slug) en expresiones regulares.
+                // Ej: 'posts/:id' → 'posts/([a-zA-Z0-9_-]+)'
+                if (strpos($route, ":") !== false) {
+                    $routePattern = preg_replace("#:[a-zA-Z]+#", "([a-zA-Z0-9_-]+)", $route);
+                } else {
+                    $routePattern = $route;
+                }
+
+                // Compara la URI actual con el patrón de ruta usando regex.
+                if (preg_match("#^$routePattern$#", $uri, $matches)) {
+                
+                    // Extrae solo los valores capturados (ignora el match completo en $matches[0]).
+                    array_shift($matches);
+
+                    // Sanitiza los parámetros para prevenir inyección XSS.
+                    $params = array_map(function ($param) {
+                        return htmlspecialchars(filter_var($param, FILTER_SANITIZE_SPECIAL_CHARS), ENT_QUOTES, 'UTF-8');
+                    }, $matches);
+
+                    // Ejecuta los middlewares registrados para esta URI si existen.
+                    if (array_key_exists($uri, self::$middlewares->middlewarePipeline)) {
+                        $middlewareResult = self::$middlewares->handle($uri, [
+                            'uri' => $uri,
+                            'method' => $method,
+                        ]);
+                        if ($middlewareResult === false) {
+                            return;
+                        }
+                    }
+
+                    // Ejecuta el handler (puede ser Closure o método de Controlador).
+                    if (is_callable($callback)) {
+                        // Si es Closure, ejecutarlo directamente pasando los parámetros.
+                        $response = $callback(...$params);
+                    } elseif (is_array($callback)) {
+                    
+                        // Si es array [ControllerClass, 'method'], instanciar controlador.
+                        // Usa inyección de dependencias si hay contenedor, sino instancia directamente.
+                        $controller = isset(self::$container) 
+                            ? self::$container->getRegister($callback[0]) 
+                            : new $callback[0];
+                    
+                        $methodName = $callback[1];
+                        $response = $controller->{$methodName}(...$params);
+                    } else {
+                        $response = null;
+                    }
+
+                    // Convierte la respuesta a JSON si es array u objeto.
+                    // Si es string, envía como HTML/texto.
+                    if (is_array($response) || is_object($response)) {
+                        header("Content-Type: application/json");
+                        echo json_encode($response);
+                    } else {
+                        echo $response;
+                    }
+
+                    // Termina la ejecución: ruta encontrada y procesada.
+                    return;
+                }
+            }
+
+            // Ninguna ruta coincidió: envía error 404 usando el manager global.
+            $em = \Lib\ExceptionManager\Bootstrap::getManager();
+            $em->setError("404");
+            echo $em->render();
         }
-
-        // Ninguna ruta coincidió: envía error 404.
-
-        //header("HTTP/1.0 404 Not Found");
-
-        //echo "404 - Ruta no encontrada: /$uri";
-        
-        $em = new ExceptionManager();
-        $em->setError("404");
-        echo $em->showView("404");
-        
-
-
-        
     }
-}

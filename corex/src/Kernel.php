@@ -44,11 +44,15 @@ final class Kernel
     /** @var array<string,string> nombre => clase (registro) */
     private array $registry = [];
 
-    public function __construct(array $config, string $corexDir)
+    /** @var object|null Contenedor de la aplicación */
+    private ?object $app = null;
+
+    public function __construct(array $config, string $corexDir, ?object $app = null)
     {
         $this->config   = $config;
         $this->corexDir = $corexDir;
         $this->output   = new ConsoleOutput();
+        $this->app      = $app;
 
         $this->registerCommands();
     }
@@ -157,7 +161,7 @@ final class Kernel
         }
 
         /** @var Command $instance */
-        $instance = new $class($this->output);
+        $instance = new $class($this->output, $this->app);
         $name = $instance->getName();
 
         if ($name === '') {

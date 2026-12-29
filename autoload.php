@@ -25,7 +25,7 @@ declare(strict_types=1);
 
 // ─── Mapa de prefijos PSR-4 ────────────────────────────────────────
 $prefixes = [
-    'App\\'                       => __DIR__ . '/App/',
+    'App\\'                        => __DIR__ . '/App/',
     'App\\Core\\'                  => __DIR__ . '/App/Core/',
     'App\\Http\\'                  => __DIR__ . '/App/Http/',
     'App\\Http\\Controllers\\'     => __DIR__ . '/App/Http/Controllers/',
@@ -37,7 +37,8 @@ $prefixes = [
     'App\\Services\\'              => __DIR__ . '/App/Services/',
     'App\\Console\\'               => __DIR__ . '/corex/src/',
     'App\\Console\\Commands\\'     => __DIR__ . '/corex/commands/',
-    'Lib\\'                       => __DIR__ . '/Lib/',
+    'Database\\Seeders\\'          => __DIR__ . '/database/seeders/',
+    'Lib\\'                        => __DIR__ . '/Lib/',
 ];
 
 // ─── Registrar autoloader PSR-4 ────────────────────────────────────

@@ -1,144 +1,72 @@
-# NanoCore Standalone
+# NanoCore
 
-**Versión**: 1.0 Prototipo
-**Lenguaje**: PHP 8.0+
-**Última actualización**: 1 Julio 2026
-**Estado**: Documentación alineada con el funcionamiento actual del proyecto
+NanoCore es un micro-framework PHP independiente, orientado al aprendizaje y a la construcción manual de aplicaciones. Este repositorio contiene el framework y documentación general; no incluye una aplicación de negocio, rutas de ejemplo ni esquema de base de datos.
 
----
+## Componentes principales
 
-## ¿Qué es NanoCore?
-
-NanoCore es un micro-framework PHP standalone con un enfoque manual y educativo. El proyecto actual incluye:
-
-- Enrutado simple con grupos, middlewares y parámetros dinámicos
-- Controladores con renderizado de vistas
-- Contenedor de dependencias básico
-- Modelos con acceso a MySQL
-- Sistema de migraciones con schema builder
-- CLI propio llamado `corex`
-- Motor de plantillas TagC para vistas `.tag.php`
-
-## Estructura actual del proyecto
-
-```text
-App/            # Lógica de aplicación (controladores, modelos, provider)
-Lib/            # Núcleo del framework (router, middlewares, TagC, database)
-Public/         # Punto de entrada web
-Resources/      # Vistas, componentes y layouts
-Routes/         # Definición de rutas
-Config/         # Configuración de la app y de la base de datos
-corex/          # CLI propio del framework
-Storage/        # Caché de vistas y artefactos del sistema
-```
+- Router con grupos, parámetros y middleware configurable.
+- Contenedor de dependencias.
+- Base genérica para controladores, modelos y solicitudes.
+- Acceso MySQL y migraciones con schema builder.
+- CLI `corex`.
+- Motor de plantillas TagC y componentes anónimos.
+- Utilidades de almacenamiento, sesiones, CSRF y manejo de excepciones.
 
 ## Requisitos
 
-- PHP 8.0 o superior
-- Extensión `mysqli` habilitada
-- MySQL/MariaDB accesible
-- Servidor web o ejecución local con `php -S`
+- PHP 8.0 o superior.
+- Extensión `mysqli` para migraciones y acceso a MySQL/MariaDB.
+- Servidor web o servidor de desarrollo de PHP.
 
 ## Inicio rápido
 
-1. Ajusta tus credenciales en [Config/database.php](Config/database.php).
-2. Crea la base de datos si aún no existe.
-3. Inicia la app con:
+Configura la conexión mediante variables de entorno (no guardes credenciales en el repositorio):
+
+```bash
+export DB_HOST=127.0.0.1
+export DB_USER=usuario_local
+export DB_PASS='contraseña_local'
+export DB_NAME=base_de_datos
+```
+
+La configuración está en [Config/database.php](Config/database.php). La plantilla no contiene rutas de aplicación; agrega una ruta a [Routes/web.php](Routes/web.php) antes de `Route::dispatch()`.
+
+Inicia el servidor:
 
 ```bash
 php -S localhost:8000 -t Public
 ```
 
-4. Abre la URL:
+## Estructura
 
 ```text
-http://localhost:8000/
+App/            # Primitivas y puntos de extensión para aplicaciones
+Lib/            # Implementación del framework
+Config/         # Configuración genérica
+Public/         # Front controller y recursos base de NanoCore
+Resources/      # Directorios vacíos para vistas y componentes propios
+Routes/         # Bootstrap de rutas, sin rutas de negocio
+corex/          # CLI y comandos del framework
+database/       # Destinos vacíos para migraciones y seeders de cada aplicación
+Storage/        # Directorios de runtime; los datos generados se ignoran en Git
 ```
 
-### Ruta principal actual
+## CLI
 
-- `/` → [App/Http/Controllers/WellcomeController.php](App/Http/Controllers/WellcomeController.php)
-- `/dashboard` → [App/Http/Controllers/DashboardController.php](App/Http/Controllers/DashboardController.php)
-- `/test` → [App/Http/Controllers/HomeController.php](App/Http/Controllers/HomeController.php)
-
-## Migraciones y base de datos
-
-El sistema de migraciones está operativo y usa las clases de [Lib/Database](Lib/Database):
-
-- [Lib/Database/Connection.php](Lib/Database/Connection.php)
-- [Lib/Database/Migration.php](Lib/Database/Migration.php)
-- [Lib/Database/MigrationRunner.php](Lib/Database/MigrationRunner.php)
-- [Lib/Database/MigrationCreator.php](Lib/Database/MigrationCreator.php)
-- [Lib/Database/Schema/Blueprint.php](Lib/Database/Schema/Blueprint.php)
-
-### Ejemplo de migración
-
-```php
-final class CreateUsersTable extends Migration
-{
-    public function up(): void
-    {
-        $this->create('users', function ($table) {
-            $table->id();
-            $table->uuid('public_id')->unique();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->timestamps();
-        });
-    }
-
-    public function down(): void
-    {
-        $this->dropIfExists('users');
-    }
-}
-```
-
-## CLI `corex`
-
-El CLI está disponible en [corex/bin/corex](corex/bin/corex) y permite generar y ejecutar tareas del framework.
-
-### Comandos disponibles
+Consulta los comandos disponibles con:
 
 ```bash
 php corex/bin/corex list
-php corex/bin/corex make:migration crear_usuarios
-php corex/bin/corex migrate
-php corex/bin/corex migrate:rollback
-php corex/bin/corex migrate:status
-php corex/bin/corex migrate:fresh
-php corex/bin/corex make:view home
-php corex/bin/corex cache:clear
-php corex/bin/corex cache:list
 ```
 
-## TagC
+El CLI incluye generadores, migraciones, seeders y gestión de caché. Revisa [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md) y [MIGRATIONS_GUIDE.md](MIGRATIONS_GUIDE.md) antes de ejecutar comandos que modifiquen una base de datos.
 
-El motor de plantillas TagC se usa para renderizar vistas `.tag.php` desde [Resources/Views](Resources/Views).
-
-### Sintaxis básica
-
-```php
-@extends('layouts.app')
-
-@section('title')
-Inicio
-@endsection
-
-@section('content')
-<h1>{{ $name }}</h1>
-@if ($items)
-    <ul>
-        @foreach ($items as $item)
-            <li>{{ $item }}</li>
-        @endforeach
-    </ul>
-@endif
-@endsection
-```
-
-## Documentación disponible
+## Documentación
 
 - [NanoCore-Quick-Start.md](NanoCore-Quick-Start.md)
 - [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md)
 - [NanoCore-Index-Master.md](NanoCore-Index-Master.md)
+- [TAGC_COMPONENTS_GUIDE.md](TAGC_COMPONENTS_GUIDE.md)
+- [MIGRATIONS_GUIDE.md](MIGRATIONS_GUIDE.md)
+- [SEEDERS_GUIDE.md](SEEDERS_GUIDE.md)
+- [STORAGE_GUIDE.md](STORAGE_GUIDE.md)

@@ -151,15 +151,152 @@ final class Column
         return $this;
     }
 
+    /**
+     * Establece los valores permitidos para columnas ENUM/SET.
+     */
+    public function enumValues(array $values): self
+    {
+        $this->enumValues = array_values($values);
+        return $this;
+    }
+
     public function useCurrent(): self
     {
         $this->on = 'CURRENT_TIMESTAMP';
         return $this;
     }
 
+    /**
+     * Configura la columna para usar CURRENT_TIMESTAMP en UPDATE (sliding window).
+     * Genera: TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+     */
+    public function useCurrentOnUpdate(): self
+    {
+        $this->on = 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP';
+        return $this;
+    }
+
+    /**
+     * Configura la clave foránea para referenciar una tabla (estilo Laravel constrained()).
+     * Ej: $table->foreignId('user_id')->constrained()->onDelete('cascade');
+     * 
+     * @param string|null $table Nombre de la tabla referenciada (por defecto plural del nombre de la columna sin _id)
+     * @param string|null $column Columna referenciada (por defecto 'id')
+     * @return self
+     */
+    public function constrained(?string $table = null, ?string $column = null): self
+    {
+        // Si no se especifica tabla, inferir del nombre de la columna (ej: user_id -> users)
+        if ($table === null) {
+            $table = self::pluralize(str_replace('_id', '', $this->name));
+        }
+        // Si no se especifica columna, usar 'id'
+        if ($column === null) {
+            $column = 'id';
+        }
+        
+        // Guardar metadatos de FK en la columna para que el Blueprint los use
+        $this->on = $table; // Reutilizar campo 'on' para almacenar tabla referenciada
+        $this->comment = $column; // Reutilizar campo 'comment' para almacenar columna referenciada
+        
+        return $this;
+    }
+
+    /**
+     * Pluralización simple para nombres de tablas.
+     * Reglas básicas: +s, +es, y->ies, etc.
+     */
+    private static function pluralize(string $word): string
+    {
+        $word = strtolower($word);
+        
+        // Irregulares comunes
+        $irregular = [
+            'person' => 'people',
+            'child' => 'children',
+            'man' => 'men',
+            'woman' => 'women',
+            'tooth' => 'teeth',
+            'foot' => 'feet',
+            'mouse' => 'mice',
+            'goose' => 'geese',
+            'ox' => 'oxen',
+        ];
+        
+        if (isset($irregular[$word])) {
+            return $irregular[$word];
+        }
+        
+        // Terminaciones especiales
+        if (preg_match('/(s|x|z|ch|sh)$/', $word)) {
+            return $word . 'es';
+        }
+        
+        if (preg_match('/[^aeiou]y$/', $word)) {
+            return substr($word, 0, -1) . 'ies';
+        }
+        
+        if (preg_match('/(o|f|fe)$/', $word)) {
+            if (substr($word, -2) === 'fe') {
+                return substr($word, 0, -2) . 'ves';
+            }
+            if (substr($word, -1) === 'f') {
+                return substr($word, 0, -1) . 'ves';
+            }
+            return $word . 'es';
+        }
+        
+        // Default: +s
+        return $word . 's';
+    }
+
+    /**
+     * Define la acción ON DELETE para la clave foránea.
+     * Ej: ->constrained()->onDelete('cascade')
+     */
+    public function onDelete(string $action): self
+    {
+        // Almacenar en una propiedad temporal (usamos comment para onDelete cuando ya hay FK)
+        if ($this->on !== null && $this->comment !== null && $this->on !== 'CURRENT_TIMESTAMP' && $this->on !== 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP') {
+            // Necesitamos una forma de almacenar onDelete/onUpdate
+            // Por simplicidad, lo guardamos en una propiedad dinámica
+            $this->onDeleteAction = strtoupper($action);
+        }
+        return $this;
+    }
+
+    /**
+     * Define la acción ON UPDATE para la clave foránea.
+     */
+    public function onUpdate(string $action): self
+    {
+        if ($this->on !== null && $this->comment !== null && $this->on !== 'CURRENT_TIMESTAMP' && $this->on !== 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP') {
+            $this->onUpdateAction = strtoupper($action);
+        }
+        return $this;
+    }
+
     public function length(int $length): self
     {
         $this->length = $length;
+        return $this;
+    }
+
+    /**
+     * Establece la precisión total para columnas decimales.
+     */
+    public function precision(int $precision): self
+    {
+        $this->precision = $precision;
+        return $this;
+    }
+
+    /**
+     * Establece la escala (decimales) para columnas decimales.
+     */
+    public function scale(int $scale): self
+    {
+        $this->scale = $scale;
         return $this;
     }
 
@@ -280,7 +417,9 @@ final class Column
         if (is_bool($value)) {
             return $value ? '1' : '0';
         }
-        if (is_numeric($value)) {
+        // Solo int/float reales se emiten sin comillas; cadenas numéricas
+        // como '+58' deben preservarse como texto.
+        if (is_int($value) || is_float($value)) {
             return (string) $value;
         }
         if (is_string($value) && strtoupper($value) === 'CURRENT_TIMESTAMP') {
@@ -300,4 +439,22 @@ final class Column
     public function isUuid(): bool { return $this->isUuid; }
     public function isUlid(): bool { return $this->isUlid; }
     public function hasIndex(): bool { return $this->index; }
+
+    /**
+     * Retorna los metadatos de clave foránea si la columna fue configurada con constrained().
+     * 
+     * @return array|null ['table' => string, 'column' => string, 'onDelete' => string|null, 'onUpdate' => string|null]
+     */
+    public function getForeignKeyData(): ?array
+    {
+        if ($this->on !== null && $this->comment !== null && $this->on !== 'CURRENT_TIMESTAMP' && $this->on !== 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP') {
+            return [
+                'table' => $this->on,
+                'column' => $this->comment,
+                'onDelete' => $this->onDeleteAction ?? null,
+                'onUpdate' => $this->onUpdateAction ?? null,
+            ];
+        }
+        return null;
+    }
 }

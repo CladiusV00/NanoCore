@@ -38,5 +38,8 @@ return [
         'App\\Console\\Commands\\RollbackCommand',
         'App\\Console\\Commands\\StatusCommand',
         'App\\Console\\Commands\\FreshCommand',
+        'App\\Console\\Commands\\DbSeedCommand',
+        'App\\Console\\Commands\\DropTablesCommand',
+        'App\\Console\\Commands\\RemoveMigrationCommand',
     ],
 ];

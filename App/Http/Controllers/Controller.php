@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Lib\TagC\TagC;
+use Lib\Route;
 
 class Controller
 {
@@ -90,7 +91,6 @@ class Controller
      */
     public function redirect(string $route): void
     {
-        header("location: {$route}");
-        exit;
+        Route::redirect($route);
     }
 }

@@ -1,37 +1,36 @@
 # NanoCore Quick Start
 
-**Versión**: 1.0 Prototipo
-**Objetivo**: poner en marcha el proyecto con el flujo actual de NanoCore
+Esta guía inicia una instalación limpia de NanoCore. El repositorio no incluye rutas, controladores, modelos de dominio ni migraciones de una aplicación concreta.
 
----
+## Requisitos
 
-## 1. Requisitos previos
+- PHP 8.0 o superior.
+- `mysqli` y MySQL/MariaDB si vas a usar la base de datos.
 
-Asegúrate de tener instalado:
+## Configurar la conexión
 
-- PHP 8.0+
-- MySQL/MariaDB
-- Extensión `mysqli`
-- XAMPP/LAMPP o un servidor local compatible
+Define las variables necesarias en el entorno local:
 
-> En Linux con XAMPP, el binario de PHP suele estar en `/opt/lampp/bin/php`.
-
-## 2. Configuración mínima
-
-Edita [Config/database.php](Config/database.php) con tus credenciales locales:
-
-```php
-<?php
-
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'DBusuarios');
+```bash
+export DB_HOST=127.0.0.1
+export DB_USER=usuario_local
+export DB_PASS='contraseña_local'
+export DB_NAME=base_de_datos
 ```
 
-Y crea la base de datos correspondiente antes de ejecutar las migraciones.
+NanoCore las lee desde [Config/database.php](Config/database.php). No guardes credenciales reales en ese archivo ni las subas al repositorio.
 
-## 3. Ejecutar la app
+## Añadir una ruta
+
+[Routes/web.php](Routes/web.php) inicializa el router y despacha la solicitud. Registra tus rutas antes de `Route::dispatch()`:
+
+```php
+Route::get('/', function () {
+    return 'NanoCore está listo';
+});
+```
+
+## Ejecutar el servidor
 
 Desde la raíz del proyecto:
 
@@ -39,89 +38,21 @@ Desde la raíz del proyecto:
 php -S localhost:8000 -t Public
 ```
 
-Abre:
+Abre `http://localhost:8000/`. Una instalación limpia devuelve 404 hasta que registres una ruta.
 
-```text
-http://localhost:8000/
-```
-
-## 4. Ver las rutas disponibles
-
-El archivo [Routes/web.php](Routes/web.php) define las rutas actuales:
-
-```php
-Route::get('/', [WellcomeController::class, 'index']);
-Route::get('dashboard', [DashboardController::class, 'index'], ['auth', 'admin']);
-Route::get('test', [HomeController::class, 'index']);
-```
-
-## 5. Usar el CLI `corex`
-
-El punto de entrada del CLI es [corex/bin/corex](corex/bin/corex).
-
-### Comandos básicos
+## Usar `corex`
 
 ```bash
 php corex/bin/corex list
-php corex/bin/corex make:migration crear_usuarios
-php corex/bin/corex migrate
+php corex/bin/corex make:migration create_products_table
 php corex/bin/corex migrate:status
-php corex/bin/corex migrate:rollback
-php corex/bin/corex make:view home
+php corex/bin/corex make:view products.index
 ```
 
-## 6. Crear una migración
+Los comandos de migración requieren una base de datos configurada y pueden cambiar su esquema. Lee primero la [guía de migraciones](MIGRATIONS_GUIDE.md).
 
-```bash
-php corex/bin/corex make:migration create_users_table
-```
+## TagC
 
-Luego edita el archivo generado en [database/migrations](database/migrations) y ejecuta:
+Las vistas TagC usan la extensión `.tag.php` dentro de `Resources/Views`. Crea tus vistas y componentes para cada aplicación; consulta la [guía de TagC](TAGC_COMPONENTS_GUIDE.md).
 
-```bash
-php corex/bin/corex migrate
-```
-
-## 7. Crear una vista TagC
-
-```bash
-php corex/bin/corex make:view home
-```
-
-Esto crea un archivo `.tag.php` en [Resources/Views](Resources/Views). Para renderizarlo, devuelve la vista desde un controlador:
-
-```php
-public function index()
-{
-    return $this->view('Home.index');
-}
-```
-
-## 8. Ejemplo simple con modelo
-
-```php
-use App\Http\Models\User;
-
-$model = new User();
-$users = $model->all();
-```
-
-Si necesitas más detalle, consulta [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md).
-<form method="post" action="<?= htmlspecialchars($action) ?>">
-    <input type="text" name="nombre" value="<?= htmlspecialchars($old['nombre'] ?? $usuario['nombre'] ?? '') ?>" placeholder="Nombre">
-    <input type="text" name="email" value="<?= htmlspecialchars($old['email'] ?? $usuario['email'] ?? '') ?>" placeholder="Email">
-    <button type="submit">Guardar</button>
-</form>
-```
-
-### 6. Probarlo
-
-- Listado: `http://localhost:8000/?url=usuarios`
-- Crear: `http://localhost:8000/?url=usuarios/crear`
-- Enviar formulario de creación: `curl -X POST http://localhost:8000/?url=usuarios -d "nombre=Ana&email=ana@example.com"`
-
-## 8. Siguientes pasos
-
-- Revisa la arquitectura general en [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md).
-- Explora el flujo del router y del contenedor en [Lib/Route.php](Lib/Route.php) y [App/Core/Container.php](App/Core/Container.php).
-- Consulta el índice general en [NanoCore-Index-Master.md](NanoCore-Index-Master.md).
+Para los primeros pasos conceptuales y una visión general de la arquitectura, continúa con [NanoCore-Advanced-Guide.md](NanoCore-Advanced-Guide.md).

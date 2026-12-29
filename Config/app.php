@@ -22,7 +22,7 @@ define('TAGC_VIEWS_PATH', __DIR__ . '/../Resources/Views');
 define('TAGC_CACHE_PATH', __DIR__ . '/../Storage/Cache/Views');
 // Habilita o deshabilita el sistema de caché de vistas compiladas.
 // Si se establece en false, las vistas se recompilan en cada petición (más lento, sin caché en disco).
-define('TAGC_CACHE_ENABLED', true);
+define('TAGC_CACHE_ENABLED', false);
 // Número máximo de vistas compiladas que se conservarán en caché.
 // Cuando se supere, se eliminarán las más antiguas. Usa 0 para desactivar este límite.
 define('TAGC_CACHE_LIMIT', 100);

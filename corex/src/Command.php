@@ -190,11 +190,43 @@ abstract class Command
     {
         if (function_exists('readline')) {
             $answer = readline($question . ' ');
+            if ($answer === false) {
+                return $default;
+            }
         } else {
             $this->line($question);
-            $answer = trim(fgets(STDIN));
+            $answer = trim((string)fgets(STDIN));
         }
         return $answer === '' ? $default : $answer;
+    }
+
+    /**
+     * Pregunta con entrada oculta (para contraseñas).
+     * Usa stty en Unix para desactivar el eco; en Windows usa fallback visible con advertencia.
+     * Garantiza restauración del eco incluso con Ctrl+C (try/finally).
+     */
+    protected function askHidden(string $question): string
+    {
+        $isUnix = strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN';
+        $sttyAvailable = $isUnix && function_exists('shell_exec') && shell_exec('which stty 2>/dev/null') !== '';
+
+        if (!$isUnix || !$sttyAvailable) {
+            $this->warn('Advertencia: entrada oculta no disponible en este entorno; la contraseña será visible.');
+            return $this->ask($question);
+        }
+
+        // Desactivar eco
+        shell_exec('stty -echo');
+        try {
+            $this->line($question);
+            $answer = trim((string)fgets(STDIN));
+            $this->line(''); // nueva línea después de la entrada oculta
+        } finally {
+            // Restaurar eco SIEMPRE (incluso si hay excepción o Ctrl+C)
+            shell_exec('stty echo');
+        }
+
+        return $answer;
     }
 
     protected function getOutput(): ConsoleOutput
