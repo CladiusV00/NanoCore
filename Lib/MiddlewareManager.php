@@ -145,6 +145,11 @@ class MiddlewareManager {
         return null;
     }
 
+    public function hasMiddlewareForUri(string $uri): bool
+    {
+        return $this->resolveMiddlewaresForUri($uri) !== null;
+    }
+
     private function make(string $className): IMiddleware
     {
         $middleware = $this->container === null

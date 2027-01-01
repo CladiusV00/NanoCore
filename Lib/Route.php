@@ -281,7 +281,7 @@ class Route
                     }, $matches);
 
                     // Ejecuta los middlewares registrados para esta URI si existen.
-                    if (array_key_exists($uri, self::$middlewares->middlewarePipeline)) {
+                    if (self::$middlewares->hasMiddlewareForUri($uri)) {
                         $middlewareResult = self::$middlewares->handle($uri, [
                             'uri' => $uri,
                             'method' => $method,
